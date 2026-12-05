@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RYM Raw Rating Sorter
 // @namespace    https://github.com/vibes-cartel
-// @version      3.0.1
+// @version      3.0.2
 // @description  Re-rank RateYourMusic charts by raw average rating, using exact vote counts. Filter by votes, see what RYM's weighting holds back, flip back to RYM's order, and copy the list.
 // @author       vibes-cartel
 // @license      MIT
@@ -275,6 +275,7 @@
                 border: 1px solid var(--ui-divider-line, #323643); border-radius: 3px;
             }
             #rym-raw-sorter-panel #rym-max-votes { width: 4em; }
+            #rym-filter-preview.rym-preview-all { color: var(--alert-error-background, #ff6b6b); font-weight: bold; }
             .rym-sorter-title { cursor: pointer; }
             #rym-raw-sorter-panel { position: relative; padding-right: 2.4em; } /* room for ▾ */
             #rym-collapse-btn {
@@ -522,7 +523,9 @@
         }
         const filter = readFilter();
         const hides = mapped.filter((m) => !passes(m, filter)).length;
-        el.textContent = hides ? `hides ${hides} of ${rows.length}` : 'hides none';
+        const all = hides === rows.length;
+        el.textContent = all ? `hides all ${hides}` : hides ? `hides ${hides} of ${rows.length}` : 'hides none';
+        el.classList.toggle('rym-preview-all', all);
     }
     let previewTimer = null;
     function refreshFilterPreviewSoon() {
@@ -826,6 +829,24 @@
             return false;
         }
 
+        // Which rows pass the filter. If none would, leave the chart alone:
+        // an empty chart looks broken, and the vote limits are remembered
+        // across charts, so a limit that suits one chart can empty another.
+        let fewVotes = 0, manyVotes = 0, unrated = 0;
+        const shownRows = mapped.filter((m) => {
+            if (passes(m, filter)) return true;
+            if (!(m.avg > 0)) unrated++;
+            else if (m.votes < filter.min) fewVotes++;
+            else manyVotes++;
+            return false;
+        });
+        if (!shownRows.length) {
+            const limits = [fewVotes && `Min votes ${filter.min}`, manyVotes && `Max ${filter.max}`].filter(Boolean).join(' and ');
+            const n = mapped.length;
+            updateStatus(`${limits} would hide all ${n} ${chartNoun(n)}, so nothing was hidden. ${fewVotes && !manyVotes ? 'Lower it' : manyVotes && !fewVotes ? 'Raise or clear it' : 'Loosen them'} and sort again.`);
+            return false;
+        }
+
         // Where each shown row is now, to flash the ones that move.
         const before = new Map(mapped.filter((m) => isShown(m.row)).map((m, i) => [m.row, i]));
         const freshRows = new Set(sortedOnce ? mapped.filter((m) => m.row.classList.contains('rym-fresh')).map((m) => m.row) : []);
@@ -851,14 +872,6 @@
         parent.insertBefore(marker, rows[0]);
 
         // Raw-average places, and RYM's order, among the rows that pass the filter.
-        let fewVotes = 0, manyVotes = 0, unrated = 0;
-        const shownRows = mapped.filter((m) => {
-            if (passes(m, filter)) return true;
-            if (!(m.avg > 0)) unrated++;
-            else if (m.votes < filter.min) fewVotes++;
-            else manyVotes++;
-            return false;
-        });
         const byRaw = [...shownRows].sort((a, b) => (b.avg - a.avg) || (b.votes - a.votes));
         const rawPos = new Map(byRaw.map((m, i) => [m, i]));
         const byRym = [...shownRows].sort((a, b) => (rymRankOf(a.row) - rymRankOf(b.row)) || (rawPos.get(a) - rawPos.get(b)));
@@ -956,8 +969,7 @@
             unrated && `${unrated} unrated`,
         ].filter(Boolean).join(' and ');
         if (hiddenWhy) parts.push(`hiding ${hiddenWhy}`);
-        if (shown === 0) parts.push(fewVotes ? 'lower Min votes to see them' : manyVotes ? 'raise or clear Max to see them' : 'nothing has a rating');
-        else if (mode !== 'rym') {
+        if (mode !== 'rym') {
             const changes = [up && `${up} up`, down && `${down} down`].filter(Boolean).join(', ');
             parts.push(changes ? `${changes} vs RYM's order` : "same order as RYM's");
             if (added) parts.push(`${added} new`);
