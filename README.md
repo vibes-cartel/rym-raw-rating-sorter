@@ -21,6 +21,7 @@ Tip: RYM shows 40 releases per page by default. Set it to 100 in RYM's chart set
 ## Install
 
 1. Install a userscript manager, such as [Greasemonkey](https://www.greasespot.net/), [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
+   - New to userscripts? In Chrome, Edge and other Chromium browsers, go to `chrome://extensions`, click **Details** on your userscript manager and turn on **Allow User Scripts**. Without it, no scripts run. (In older versions, turn on **Developer mode** on that page instead.)
 2. Open [`rym-raw-rating-sorter.user.js`](rym-raw-rating-sorter.user.js) and choose **Raw**. Your userscript manager will offer to install it.
 3. Open any chart on rateyourmusic.com, for example [the top albums of all time](https://rateyourmusic.com/charts/top/album/all-time/).
 

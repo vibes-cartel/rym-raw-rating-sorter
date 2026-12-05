@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RYM Raw Rating Sorter
 // @namespace    https://github.com/vibes-cartel
-// @version      3.0
+// @version      3.0.1
 // @description  Re-rank RateYourMusic charts by raw average rating, using exact vote counts. Filter by votes, see what RYM's weighting holds back, flip back to RYM's order, and copy the list.
 // @author       vibes-cartel
 // @license      MIT
@@ -259,7 +259,7 @@
             .rym-btn-tonal:hover { background: color-mix(in srgb, var(--tone) 28%, var(--surface-primary, #152238)); }
             #rym-unfurl-btn { --tone: var(--rrs-load); }
             #rym-stop-btn   { --tone: var(--rrs-stop); }
-            #rym-copy-btn   { --tone: var(--rrs-copy); }
+            #rym-copy-btn   { --tone: var(--rrs-copy); margin-left: auto; } /* right edge, on whichever line it lands */
             .rym-btn:disabled, #rym-raw-sorter-panel input:disabled { opacity: .45; cursor: default; }
             #rym-sort-btn:disabled { opacity: .8; cursor: progress; }
             .rym-busy, .rym-busy * { cursor: progress; }
@@ -276,7 +276,7 @@
             }
             #rym-raw-sorter-panel #rym-max-votes { width: 4em; }
             .rym-sorter-title { cursor: pointer; }
-            #rym-raw-sorter-panel { position: relative; }
+            #rym-raw-sorter-panel { position: relative; padding-right: 2.4em; } /* room for ▾ */
             #rym-collapse-btn {
                 position: absolute; top: .45em; right: .5em; padding: .1em .4em; background: none; border: none;
                 font: inherit; color: var(--text-secondary, #959caf); cursor: pointer;
@@ -391,7 +391,6 @@
                         title="Adds the next chart pages below, in RYM's order. It waits a few seconds between pages to go easy on RYM. Sort afterwards to rank them. RYM's own pop-ups and players don't work on the rows it adds.">Load more</button>
                     <button type="button" id="rym-stop-btn" class="rym-btn rym-btn-tonal" style="display: none;">Stop</button>
                 </span>
-                <span class="rym-sorter-divider"></span>
                 <button type="button" id="rym-copy-btn" class="rym-btn rym-btn-tonal">Copy list</button>
                 <button type="button" id="rym-collapse-btn" aria-expanded="true" title="Hide the panel">▾</button>
             </div>
