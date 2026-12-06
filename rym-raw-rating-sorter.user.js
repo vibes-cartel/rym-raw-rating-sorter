@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RYM Raw Rating Sorter
 // @namespace    https://github.com/vibes-cartel
-// @version      3.0.2
+// @version      3.0.3
 // @description  Re-rank RateYourMusic charts by raw average rating, using exact vote counts. Filter by votes, see what RYM's weighting holds back, flip back to RYM's order, and copy the list.
 // @author       vibes-cartel
 // @license      MIT
@@ -261,7 +261,8 @@
             #rym-stop-btn   { --tone: var(--rrs-stop); }
             #rym-copy-btn   { --tone: var(--rrs-copy); margin-left: auto; } /* right edge, on whichever line it lands */
             .rym-btn:disabled, #rym-raw-sorter-panel input:disabled { opacity: .45; cursor: default; }
-            #rym-sort-btn:disabled { opacity: .8; cursor: progress; }
+            #rym-sort-btn:disabled { cursor: not-allowed; }           /* the filter would hide everything */
+            .rym-busy #rym-sort-btn:disabled { opacity: .8; cursor: progress; } /* "Sorting…" */
             .rym-busy, .rym-busy * { cursor: progress; }
             .rym-sorter-tip { font-size: .9em; color: var(--text-secondary, #959caf); }
             .rym-sorter-tip a { cursor: pointer; }
@@ -511,6 +512,32 @@
 
     const passes = (m, { min, max }) => m.avg > 0 && m.votes >= min && (max === null || m.votes <= max);
 
+    // Why the filter would hide every row, or null if it wouldn't.
+    function filterBlocksAll(mapped, filter) {
+        if (!mapped.length || mapped.some((m) => passes(m, filter))) return null;
+        const few = mapped.some((m) => m.avg > 0 && m.votes < filter.min);
+        const many = mapped.some((m) => m.avg > 0 && m.votes >= filter.min && filter.max !== null && m.votes > filter.max);
+        if (!few && !many) return null; // nothing rated: not the filter's doing
+        const n = mapped.length;
+        const limits = [few && `Min votes ${filter.min}`, many && `Max ${filter.max}`].filter(Boolean).join(' and ');
+        const fix = few && many ? 'Loosen them' : few ? 'Lower it' : 'Raise or clear it';
+        return {
+            hint: few && many ? 'loosen the limits' : few ? 'lower Min votes' : 'raise Max',
+            message: `${limits} would hide all ${n} ${chartNoun(n)}. ${fix} to sort.`,
+        };
+    }
+
+    // While the filter would hide everything, Sort is switched off and says why.
+    let sortBlocked = null;
+    function setSortBlocked(blocked) {
+        sortBlocked = blocked;
+        const btn = $('#rym-sort-btn');
+        if (!btn || sorting) return;
+        btn.disabled = !!blocked;
+        if (!btn.dataset.title) btn.dataset.title = btn.title;
+        btn.title = blocked ? blocked.message : btn.dataset.title;
+    }
+
     // "hides 23 of 100" beside the filter, before anything is sorted.
     function refreshFilterPreview() {
         const el = $('#rym-filter-preview');
@@ -519,13 +546,16 @@
         const mapped = rows.map(metricsOf);
         if (!mapped.some((m) => m.readable)) {
             el.textContent = '';
+            el.classList.remove('rym-preview-all');
+            setSortBlocked(null);
             return;
         }
         const filter = readFilter();
         const hides = mapped.filter((m) => !passes(m, filter)).length;
-        const all = hides === rows.length;
-        el.textContent = all ? `hides all ${hides}` : hides ? `hides ${hides} of ${rows.length}` : 'hides none';
-        el.classList.toggle('rym-preview-all', all);
+        const blocked = filterBlocksAll(mapped, filter);
+        el.textContent = blocked ? `hides all ${hides} · ${blocked.hint}` : hides ? `hides ${hides} of ${rows.length}` : 'hides none';
+        el.classList.toggle('rym-preview-all', !!blocked);
+        setSortBlocked(blocked);
     }
     let previewTimer = null;
     function refreshFilterPreviewSoon() {
@@ -787,6 +817,11 @@
     });
     async function requestSort() {
         if (sorting) return;
+        refreshFilterPreview();
+        if (sortBlocked) {
+            updateStatus(sortBlocked.message);
+            return;
+        }
         sorting = true;
         const btn = $('#rym-sort-btn');
         const panel = $('#rym-raw-sorter-panel');
@@ -799,10 +834,10 @@
         try {
             if (sortAndFilter()) sortedOnce = true;
         } finally {
-            btn.disabled = false;
             btn.textContent = 'Sort';
             panel.classList.remove('rym-busy');
             sorting = false;
+            setSortBlocked(sortBlocked);
             saveStateSoon();
         }
     }
@@ -840,10 +875,9 @@
             else manyVotes++;
             return false;
         });
-        if (!shownRows.length) {
-            const limits = [fewVotes && `Min votes ${filter.min}`, manyVotes && `Max ${filter.max}`].filter(Boolean).join(' and ');
-            const n = mapped.length;
-            updateStatus(`${limits} would hide all ${n} ${chartNoun(n)}, so nothing was hidden. ${fewVotes && !manyVotes ? 'Lower it' : manyVotes && !fewVotes ? 'Raise or clear it' : 'Loosen them'} and sort again.`);
+        const blocked = filterBlocksAll(mapped, filter);
+        if (blocked) {
+            updateStatus(blocked.message);
             return false;
         }
 
