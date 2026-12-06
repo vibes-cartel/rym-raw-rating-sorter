@@ -2,6 +2,8 @@
 
 RateYourMusic's charts aren't ranked by average rating. RYM uses its own weighting, which favours releases with lots of votes. This userscript adds a small panel above any RYM chart that re-ranks what's on the page by **raw average rating**, using the **exact** vote counts.
 
+![RYM's top songs of all time, re-ranked by raw average: Fishmans' "Long Season" moves up 36 places to #1](screenshots/rym-raw-rating-sorter-top-songs.png)
+
 ## What it does
 
 - **Sort by raw average.** When two averages tie, the one with more votes goes first. The big rank number becomes the new rank, with RYM's own rank shown small underneath.
