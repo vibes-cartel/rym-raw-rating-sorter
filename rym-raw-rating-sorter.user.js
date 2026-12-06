@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         RYM Raw Rating Sorter
 // @namespace    https://github.com/vibes-cartel
-// @version      3.0.3
+// @version      3.0.4
 // @description  Re-rank RateYourMusic charts by raw average rating, using exact vote counts. Filter by votes, see what RYM's weighting holds back, flip back to RYM's order, and copy the list.
 // @author       vibes-cartel
 // @license      MIT
@@ -521,15 +521,23 @@
         const n = mapped.length;
         const limits = [few && `Min votes ${filter.min}`, many && `Max ${filter.max}`].filter(Boolean).join(' and ');
         const fix = few && many ? 'Loosen them' : few ? 'Lower it' : 'Raise or clear it';
-        return {
-            hint: few && many ? 'loosen the limits' : few ? 'lower Min votes' : 'raise Max',
-            message: `${limits} would hide all ${n} ${chartNoun(n)}. ${fix} to sort.`,
-        };
+        return { message: `${limits} would hide all ${n} ${chartNoun(n)}. ${fix} to sort.` };
     }
 
-    // While the filter would hide everything, Sort is switched off and says why.
+    // While the filter would hide everything, Sort is switched off, and the
+    // status line says why. When the filter allows rows again, the status
+    // line goes back to what it said before.
     let sortBlocked = null;
+    let statusBeforeBlock = null;
     function setSortBlocked(blocked) {
+        const status = $('#rym-sorter-status');
+        if (blocked && status) {
+            if (!sortBlocked) statusBeforeBlock = status.textContent;
+            if (status.textContent !== blocked.message) updateStatus(blocked.message);
+        } else if (sortBlocked && status) {
+            if (status.textContent === sortBlocked.message && statusBeforeBlock !== null) updateStatus(statusBeforeBlock);
+            statusBeforeBlock = null;
+        }
         sortBlocked = blocked;
         const btn = $('#rym-sort-btn');
         if (!btn || sorting) return;
@@ -553,7 +561,7 @@
         const filter = readFilter();
         const hides = mapped.filter((m) => !passes(m, filter)).length;
         const blocked = filterBlocksAll(mapped, filter);
-        el.textContent = blocked ? `hides all ${hides} · ${blocked.hint}` : hides ? `hides ${hides} of ${rows.length}` : 'hides none';
+        el.textContent = blocked ? `hides all ${hides}` : hides ? `hides ${hides} of ${rows.length}` : 'hides none';
         el.classList.toggle('rym-preview-all', !!blocked);
         setSortBlocked(blocked);
     }
